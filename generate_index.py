@@ -9,11 +9,12 @@ Pravidlá (rovnaké ako v projekte animacie):
 - priečinok má tvar <system>-<nazov>; skupina = text pred prvou pomlčkou (napr. tnc640-programovacia_stanica)
 - názov odkazu = <title> z index.html aplikácie, inak názov priečinka
 - popis karty = <meta name="description"> alebo <meta name="claude:search">, ak existuje
-- ukážkové programy: súbory *.H / *.h / *.nc v <priečinok>/programy/ sa zobrazia pod kartou
+- ukážkové programy: súbory *.H / *.h / *.nc v <priečinok>/programy/ (aj v podpriečinkoch) sa zobrazia pod kartou
   s odkazom "otvoriť" (aplikácia ich načíta cez ?pgm=programy/NAZOV.H) a "stiahnuť"
 - priečinok bez pomlčky patrí do skupiny "Ostatné"
 """
 import html
+import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -77,8 +78,13 @@ for d in sorted(ROOT.iterdir(), key=lambda p: p.name.lower()):
     title = " ".join(m.group(1).split()) if m else ""
     desc = meta_content(text, "description") or meta_content(text, "claude:search")
     pdir = d / "programy"
-    progs = sorted((p.name for p in pdir.iterdir() if p.is_file() and p.suffix.lower() in PROGRAM_EXT),
-                   key=str.lower) if pdir.is_dir() else []
+    progs = sorted((p.relative_to(pdir).as_posix() for p in pdir.rglob("*")
+                    if p.is_file() and p.suffix.lower() in PROGRAM_EXT and not any(s.startswith((".", "_")) for s in p.relative_to(pdir).parts)),
+                   key=lambda s: (s.count("/"), s.lower())) if pdir.is_dir() else []
+    if pdir.is_dir():
+        # manifest pre aplikáciu (záložný zoznam súborov, keď GitHub API nie je k dispozícii)
+        (pdir / "index.json").write_text(json.dumps(
+            [{"path": p, "size": (pdir / p).stat().st_size} for p in progs], ensure_ascii=False, indent=1), encoding="utf-8")
     key, label, accent = group_of(d.name)
     meta[key] = (label, accent)
     groups[key].append((d.name, title or d.name, desc, progs))
@@ -105,7 +111,7 @@ for key in ordered_keys:
                 f'<a href="{base}programy/{quote(p)}" download>stiahnuť</a></li>'
                 for p in progs
             )
-            card += (f'\n          <details class="pg"><summary>Ukážkové programy ({len(progs)})</summary>\n'
+            card += (f'\n          <details class="pg"><summary>Programy ({len(progs)})</summary>\n'
                      f'          <ul>\n{rows}\n          </ul></details>')
         cards.append(card + "\n        </li>")
     sections.append(
@@ -118,7 +124,7 @@ for key in ordered_keys:
 body = "\n".join(sections) if sections else '    <p class="empty">Zatiaľ tu nie sú žiadne aplikácie.</p>'
 summary = plural(total, "aplikácia", "aplikácie", "aplikácií")
 if nprog:
-    summary += " · " + plural(nprog, "ukážkový program", "ukážkové programy", "ukážkových programov")
+    summary += " · " + plural(nprog, "program", "programy", "programov")
 
 CSS = """
 :root{--bg:#14181c;--panel:#23282f;--line:#3a424d;--text:#e6e9ee;--muted:#9aa4b1;--acc0:#ff8a00}
