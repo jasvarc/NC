@@ -20,6 +20,15 @@ input,select{background:#151a1f;border:1px solid var(--line);border-radius:5px;p
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#14181c;border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0 12px 0 0;font-weight:700;letter-spacing:.2px}
 header h1 b{color:var(--acc)}
+#fname{font-family:"JetBrains Mono",monospace;color:var(--ink);background:#151a1f;border:1px solid var(--line);border-radius:5px;padding:4px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fname.dirty{border-color:var(--warn);color:var(--warn)}
+.fmbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.fmbar input{flex:1 1 180px}
+.fmh{font-size:13px;color:var(--dim);margin:14px 0 6px;font-weight:600;letter-spacing:.04em}.fmh span{border:1px solid var(--line);border-radius:999px;padding:0 7px;font-weight:500}
+table.fmt{width:100%;border-collapse:collapse}table.fmt td{padding:4px 6px;border-top:1px solid var(--line)}
+table.fmt td.n a{color:var(--ink);font-family:"JetBrains Mono",monospace;text-decoration:none}table.fmt td.n a:hover{color:var(--acc)}
+table.fmt td.s{color:var(--dim);white-space:nowrap;text-align:right;width:70px}table.fmt td.a{text-align:right;white-space:nowrap;width:1%}
+table.fmt td.a button{min-height:28px;padding:2px 8px;margin-left:4px}table.fmt tr.on td{background:#ff8a0018}
+ol.note{margin:6px 0 10px;padding-left:22px}ol.note a{color:var(--acc)}
 header .pg{color:var(--dim);margin-right:auto;font-family:"JetBrains Mono",monospace}
 main{display:grid;grid-template-columns:minmax(320px,44%) minmax(0,1fr);min-height:0}
 #left{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--line);min-height:0}
@@ -83,10 +92,14 @@ table.qt input.bad{border-color:var(--err);background:#3a1414}
   <a href="../" title="Späť na prehľad NC aplikácií" style="color:var(--dim);text-decoration:none;font-size:18px;padding:0 4px">←</a>
   <h1>TNC 640 <b>Klartext</b></h1>
   <span class="pg" id="tinfo"></span>
+  <span id="fname" title=""></span>
+  <button id="bfiles" class="pri" title="Knižnica programov v repozitári (PGM MGT)">Súbory</button>
+  <button id="bsave" title="Uložiť do knižnice (Ctrl+S)">Uložiť</button>
+  <button id="bsaveas" title="Uložiť pod iným názvom (Ctrl+Shift+S)">Uložiť ako</button>
   <button id="bnew">Nový</button>
-  <button id="bopen">Otvoriť .H</button><input type="file" id="fopen" accept=".h,.H,.txt,.nc" hidden>
-  <button id="bzip" class="pri">Uložiť .H (ZIP)</button>
-  <button id="btxt">Uložiť .txt</button>
+  <button id="bopen" title="Otvoriť súbor z počítača (neuloží ho do knižnice)">Z disku</button><input type="file" id="fopen" accept=".h,.H,.txt,.nc" hidden><input type="file" id="fimp" accept=".h,.H,.txt,.nc" multiple hidden>
+  <button id="btxt" title="Stiahnuť program ako súbor .H">Stiahnuť .H</button>
+  <button id="bzip" title="Stiahnuť program zabalený v ZIP">ZIP</button>
   <button id="bcopy">Kopírovať</button>
   <button id="bundo">Späť</button>
   <button id="btools">Nástroje</button>
@@ -2312,7 +2325,7 @@ ed.addEventListener('keydown', e => {
   if (e.key === 'Tab') { e.preventDefault(); const s = ed.selectionStart; ed.setRangeText('  ', s, ed.selectionEnd, 'end'); changed(); }
 });
 function changed() {
-  renderHL(); store.set('tnc640.prog', ed.value);
+  renderHL(); store.set('tnc640.prog', ed.value); if (window.fmUpd) fmUpd();
   clearTimeout(tmr); tmr = setTimeout(analyse, 450);
 }
 
@@ -2642,7 +2655,7 @@ function decode(buf) {
 }
 function loadFile(f) {
   const r = new FileReader();
-  r.onload = () => { setText(decode(r.result).replace(/\r\n/g, '\n')); stopPlay(); toast('Načítané: ' + f.name); };
+  r.onload = () => { if (window.fmNew) fmNew(); setText(decode(r.result).replace(/\r\n/g, '\n')); stopPlay(); toast('Načítané: ' + f.name); };
   r.readAsArrayBuffer(f);
 }
 $('#fopen').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; });
@@ -2655,8 +2668,8 @@ $('#bnew').onclick = () => simpleDlg('Nový program', [{ id: 'n', l: 'Názov pro
 });
 // prepíše insertLines pre "Nový": celý text
 const origOk = $('#bnew').onclick;
-$('#bnew').onclick = () => { origOk(); dlgOk = () => { setText(TNC.renumber($('#pv').textContent)); }; $('#dlgok').textContent = 'Vytvoriť'; };
-$('#bdemo').onclick = () => { setText(demo()); toast('Načítaný ukážkový program.'); };
+$('#bnew').onclick = () => { origOk(); dlgOk = () => { if (window.fmNew) fmNew(); setText(TNC.renumber($('#pv').textContent)); }; $('#dlgok').textContent = 'Vytvoriť'; };
+$('#bdemo').onclick = () => { if (window.fmNew) fmNew(); setText(demo()); toast('Načítaný ukážkový program.'); };
 $('#bundo').onclick = () => { if (undo.length) { ed.value = undo.pop(); changed(); } };
 $('#bcopy').onclick = async () => { try { await navigator.clipboard.writeText(ed.value); toast('Program skopírovaný do schránky.'); } catch (e) { ed.focus(); ed.select(); toast('Schránka nie je dostupná – text je označený, skopíruj Ctrl+C.'); } };
 
@@ -2709,12 +2722,257 @@ renderHL();
 analyse();
 sim.view && !sim.failed && sim.view('iso'); draw();
 
+/* ---------- súbory: knižnica programov v repozitári GitHub (jasvarc/NC) ---------- */
+const FM = (() => {
+  const REPO = 'jasvarc/NC', BRANCH = 'main';
+  const APP = location.pathname.split('/').filter(Boolean).find(s => s.startsWith('tnc640-')) || 'tnc640-programovacia_stanica';
+  const DIR = APP + '/programy';
+  const API = 'https://api.github.com/repos/' + REPO + '/contents/';
+  let files = [];            // {path, name, folder, sha, size, desc}
+  let cur = store.get('tnc640.cur', null);   // {path, sha, saved} – otvorený súbor
+  let loaded = false, busy = false;
+  const token = () => store.get('tnc640.ghtoken', '');
+  const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const b64d = s => { const b = atob(s.replace(/\s/g, '')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+  async function gh(path, opt) {
+    opt = opt || {};
+    const h = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (token()) h.Authorization = 'Bearer ' + token();
+    const r = await fetch(API + encPath(path) + (opt.method ? '' : '?ref=' + BRANCH + '&t=' + Date.now()), { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
+    if (!r.ok) {
+      let m = ''; try { m = (await r.json()).message || ''; } catch (e) { }
+      const err = new Error(r.status === 401 ? 'Token je neplatný alebo expiroval.' : r.status === 403 && /rate limit/i.test(m) ? 'GitHub dočasne obmedzil počet požiadaviek bez tokenu – zadaj token v Nastavení úložiska.' : r.status === 409 || r.status === 422 && /sha/i.test(m) ? 'Súbor medzitým zmenil niekto iný (iný prehliadač). Otvor ho znova.' : 'GitHub ' + r.status + (m ? ': ' + m : ''));
+      err.status = r.status; throw err;
+    }
+    return r.status === 204 ? null : r.json();
+  }
+  function descOf(t) { const m = t.match(/^\s*\d*\s*;\s*(.+)$/m); return m ? m[1].trim() : ''; }
+  // Čítanie bez tokenu: 2 volania API na obnovenie zoznamu (commit + strom), obsah súborov z raw.githubusercontent.com
+  // pre konkrétny commit (nemenné URL, bez limitu API a bez starej cache). Bez tokenu má GitHub limit 60 volaní/h.
+  let commit = null;
+  async function ghGet(url) {
+    const h = { Accept: 'application/vnd.github+json' }; if (token()) h.Authorization = 'Bearer ' + token();
+    const r = await fetch('https://api.github.com/repos/' + REPO + url, { headers: h, cache: 'no-store' });
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }
+  async function list() {
+    const out = [];
+    try {
+      const c = await ghGet('/commits/' + BRANCH);
+      const tr = await ghGet('/git/trees/' + c.commit.tree.sha + '?recursive=1');
+      commit = c.sha;
+      for (const it of tr.tree) {
+        if (it.type !== 'blob' || !it.path.startsWith(DIR + '/') || !/\.(h|nc|i)$/i.test(it.path)) continue;
+        const rel = it.path.slice(DIR.length + 1);
+        out.push({ path: it.path, name: rel.split('/').pop(), folder: rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '', sha: it.sha, size: it.size });
+      }
+    } catch (e) {
+      // limit API vyčerpaný alebo GitHub nedostupný: zoznam z nasadenej stránky (môže meškať ~1 min za repozitárom)
+      const r = await fetch('programy/index.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error(e.status === 403 || e.status === 429 ? 'GitHub dočasne obmedzil počet požiadaviek – skús o chvíľu.' : 'Zoznam súborov sa nepodarilo načítať (' + e.message + ').');
+      commit = null;
+      for (const f of await r.json()) out.push({ path: DIR + '/' + f.path, name: f.path.split('/').pop(), folder: f.path.includes('/') ? f.path.split('/').slice(0, -1).join('/') : '', sha: null, size: f.size });
+      toast('Zoznam je z nasadenej stránky – najnovšie uloženia sa môžu ukázať až o minútu.');
+    }
+    files = out; loaded = true; return out;
+  }
+  async function read(f) {
+    const url = commit ? 'https://raw.githubusercontent.com/' + REPO + '/' + commit + '/' + encPath(f.path) : f.path.slice(APP.length + 1) + '?t=' + Date.now();
+    const r = await fetch(url, { cache: commit ? 'default' : 'no-store' });
+    if (!r.ok) throw new Error('Súbor sa nepodarilo načítať (' + r.status + ').');
+    return { text: decode(await r.arrayBuffer()), sha: f.sha };
+  }
+  function textBytes(t) { const { out, bad } = toLatin(t.replace(/\r?\n/g, '\n') + (t.endsWith('\n') ? '' : '\n')); return { out, bad }; }
+  async function write(path, text, sha, msg) {
+    if (!token()) { settings(); throw new Error('Na ukladanie do repozitára treba token (Nastavenie úložiska).'); }
+    if (!sha) { try { sha = (await gh(path)).sha; } catch (e) { if (e.status !== 404) throw e; } }
+    const { out, bad } = textBytes(text);
+    if (bad) toast('Pozor: ' + bad + ' znakov s diakritikou – TNC ich nemusí zobraziť správne.');
+    const j = await gh(path, { method: 'PUT', body: { message: msg, content: b64e(out), branch: BRANCH, sha: sha || undefined } });
+    if (j.commit && j.commit.sha) commit = j.commit.sha;
+    return j.content.sha;
+  }
+  async function remove(f) {
+    if (!token()) { settings(); throw new Error('Na mazanie treba token.'); }
+    let sha = f.sha; if (!sha) sha = (await gh(f.path)).sha;
+    const j = await gh(f.path, { method: 'DELETE', body: { message: 'Zmaž ' + f.name, sha, branch: BRANCH } });
+    if (j && j.commit && j.commit.sha) commit = j.commit.sha;
+  }
+  function baseName(p) { return p.split('/').pop().replace(/\.[^.]+$/, ''); }
+  function cleanName(n) {
+    n = String(n || '').trim().replace(/\.(h|H)$/, '').replace(/[^A-Za-z0-9_\-]/g, '_');
+    if (!n) throw new Error('Zadaj názov súboru.'); return n;
+  }
+  function setPgmName(t, n) { return t.replace(/(BEGIN PGM\s+)\S+/, '$1' + n).replace(/(END PGM\s+)\S+/, '$1' + n); }
+  function dirty() { return !cur || cur.saved !== ed.value; }
+  function upd() {
+    const e = $('#fname'); if (!e) return;
+    e.textContent = (cur ? cur.path.slice(DIR.length + 1) : 'neuložený program') + (dirty() ? ' ●' : '');
+    e.title = cur ? 'Súbor v repozitári ' + REPO + ': ' + cur.path + (dirty() ? ' (neuložené zmeny)' : '') : 'Program zatiaľ nie je uložený v knižnici';
+    e.classList.toggle('dirty', dirty());
+  }
+  function setCur(c) { cur = c; store.set('tnc640.cur', c); upd(); }
+  async function openFile(f) {
+    if (dirty() && ed.value.trim() && !confirm('Program v editore má neuložené zmeny. Otvoriť napriek tomu?')) return;
+    const { text, sha } = await read(f);
+    const t = text.replace(/\r\n/g, '\n');
+    setText(t); stopPlay(); setCur({ path: f.path, sha, saved: t }); toast('Otvorené: ' + f.name);
+  }
+  async function save() {
+    if (!cur) return saveAs();
+    if (busy) return; busy = true;
+    try {
+      const sha = await write(cur.path, ed.value, cur.sha, 'Ulož ' + cur.path.split('/').pop());
+      setCur({ path: cur.path, sha, saved: ed.value }); toast('Uložené do repozitára: ' + cur.path.split('/').pop());
+    } catch (e) { toast(e.message); } finally { busy = false; }
+  }
+  function saveAs(defName, folder) {
+    const n0 = defName || (cur ? baseName(cur.path) : pgmName());
+    const fld = folder !== undefined ? folder : cur ? cur.path.slice(DIR.length + 1).split('/').slice(0, -1).join('/') : '';
+    openDlg('Uložiť ako', fields([{ id: 'fn', l: 'Názov súboru (.H)', v: n0 }, { id: 'fd', l: 'Priečinok (prázdne = programy/)', v: fld, ph: 'napr. ukazky' }]) +
+      '<p class="note">Uloží sa do repozitára ' + REPO + ' → ' + esc(DIR) + '/. Názov v BEGIN PGM / END PGM sa prispôsobí názvu súboru. Repozitár je verejný.</p>', () => {
+      const n = cleanName(fv('fn')); const fd = fv('fd').trim().replace(/[^A-Za-z0-9_\-\/]/g, '_').replace(/^\/+|\/+$/g, '');
+      const path = DIR + '/' + (fd ? fd + '/' : '') + n + '.H';
+      (async () => {
+        try {
+          if (!loaded) await list();
+          const ex = files.find(f => f.path.toLowerCase() === path.toLowerCase());
+          if (ex && (!cur || cur.path !== ex.path) && !confirm('Súbor ' + n + '.H už existuje. Prepísať?')) return;
+          const t = setPgmName(ed.value, n); if (t !== ed.value) setText(t);
+          const sha = await write(ex ? ex.path : path, t, ex ? ex.sha || (await gh(ex.path)).sha : null, (ex ? 'Ulož ' : 'Nový program ') + n + '.H');
+          setCur({ path: ex ? ex.path : path, sha, saved: t }); loaded = false; toast('Uložené do repozitára: ' + n + '.H');
+        } catch (e) { toast(e.message); }
+      })();
+    }, 'Uložiť');
+    $('#pv').remove();
+  }
+  function settings() {
+    openDlg('Nastavenie úložiska (GitHub)', '<p class="note">Programy sa ukladajú ako súbory .H do repozitára <b>' + REPO + '</b>, priečinok <code>' + esc(DIR) + '/</code>. Každé uloženie je commit, takže sa dá vrátiť k starším verziám (história na GitHube). Čítať sa dá aj bez tokenu; na ukladanie treba <b>fine-grained token</b>, zadáva sa raz v každom prehliadači a ostáva len v ňom.</p>' +
+      '<ol class="note"><li>Otvor <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained tokens → Generate new token</a>.</li><li>Repository access: <b>Only select repositories → ' + REPO + '</b>.</li><li>Permissions → Repository → <b>Contents: Read and write</b>. Nič iné.</li><li>Expiráciu si zvoľ (napr. 1 rok), token skopíruj a vlož sem.</li></ol>' +
+      fields([{ id: 'tk', l: 'Token (github_pat_…)', v: token() ? '••••••••' + token().slice(-4) : '' }]), () => {
+      const v = fv('tk').trim();
+      if (v.startsWith('••••')) return;
+      store.set('tnc640.ghtoken', v);
+      if (!v) { toast('Token odstránený z tohto prehliadača.'); return; }
+      gh(DIR).then(() => fetch('https://api.github.com/repos/' + REPO, { headers: { Authorization: 'Bearer ' + v } })).then(r => r.json())
+        .then(j => toast(j.permissions && j.permissions.push ? 'Token funguje – ukladanie zapnuté.' : 'Token načítal repozitár, ale nemá právo zápisu (Contents: Read and write).'))
+        .catch(e => toast('Token nefunguje: ' + e.message));
+    }, 'Uložiť token');
+    $('#pv').remove();
+  }
+  async function manager() {
+    openDlg('Súbory – knižnica programov', '<div class="fmbar"><input id="fmq" placeholder="Hľadať…" autocomplete="off"><button id="fmnew">Nový</button><button id="fmup">Nahrať z disku…</button><button id="fmzip">Stiahnuť všetko (ZIP)</button><button id="fmset">Nastavenie úložiska</button></div><div id="fml"><p class="note">Načítavam zoznam z GitHubu…</p></div>' +
+      '<p class="note">Úložisko: repozitár ' + REPO + ', ' + esc(DIR) + '/ · ' + (token() ? 'ukladanie zapnuté' : '<b>len čítanie</b> – na ukladanie zadaj token v Nastavení úložiska') + '</p>', null);
+    $('#fmset').onclick = settings;
+    $('#fmnew').onclick = () => { dlg.close(); $('#bnew').click(); };
+    $('#fmup').onclick = () => $('#fimp').click();
+    $('#fmzip').onclick = zipAll;
+    $('#fmq').oninput = render;
+    try { await list(); render(); } catch (e) { $('#fml').innerHTML = '<p class="note" style="color:var(--err)">' + esc(e.message) + '</p>'; }
+  }
+  function render() {
+    const el = $('#fml'); if (!el) return;
+    const q = ($('#fmq').value || '').toLowerCase();
+    const groups = {};
+    for (const f of files) if (!q || f.name.toLowerCase().includes(q) || (f.folder || '').toLowerCase().includes(q)) (groups[f.folder] = groups[f.folder] || []).push(f);
+    const keys = Object.keys(groups).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+    if (!keys.length) { el.innerHTML = '<p class="note">Žiadne súbory.</p>'; return; }
+    el.innerHTML = keys.map(k => '<h3 class="fmh">' + (k ? esc(k) + '/' : 'programy/') + ' <span>' + groups[k].length + '</span></h3><table class="fmt">' +
+      groups[k].sort((a, b) => a.name.localeCompare(b.name)).map(f => '<tr' + (cur && cur.path === f.path ? ' class="on"' : '') + ' data-p="' + esc(f.path) + '"><td class="n"><a href="#" data-a="open">' + esc(f.name) + '</a></td><td class="s">' + (f.size >= 1024 ? (f.size / 1024).toFixed(1) + ' kB' : f.size + ' B') + '</td><td class="a">' +
+        '<button data-a="open">Otvoriť</button><button data-a="ren">Premenovať</button><button data-a="dup">Kópia</button><button data-a="dl" title="Stiahnuť .H">↓</button><button data-a="del" title="Zmazať">✕</button></td></tr>').join('') + '</table>').join('');
+    el.onclick = async e => {
+      const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault();
+      const f = files.find(x => x.path === b.closest('tr').dataset.p); if (!f) return;
+      try {
+        if (b.dataset.a === 'open') { await openFile(f); dlg.close(); }
+        else if (b.dataset.a === 'dl') { const { text } = await read(f); download(f.name, textBytes(text).out); }
+        else if (b.dataset.a === 'dup' || b.dataset.a === 'ren') rename(f, b.dataset.a === 'dup');
+        else if (b.dataset.a === 'del') {
+          if (!confirm('Zmazať ' + f.name + ' z repozitára? (Staršie verzie ostanú v histórii GitHubu.)')) return;
+          await remove(f); if (cur && cur.path === f.path) setCur(null); toast('Zmazané: ' + f.name); await list(); render();
+        }
+      } catch (er) { toast(er.message); }
+    };
+  }
+  function rename(f, copy) {
+    openDlg(copy ? 'Kópia súboru' : 'Premenovať súbor', fields([{ id: 'fn', l: 'Nový názov (.H)', v: baseName(f.name) + (copy ? '_KOPIA' : '') }]) + '<p class="note">Názov v BEGIN PGM / END PGM sa prispôsobí.</p>', () => {
+      const n = cleanName(fv('fn')); const path = f.path.replace(/[^/]+$/, n + '.H');
+      (async () => {
+        try {
+          if (files.some(x => x.path.toLowerCase() === path.toLowerCase())) throw new Error('Súbor ' + n + '.H už existuje.');
+          const { text } = await read(f); const t = setPgmName(text.replace(/\r\n/g, '\n'), n);
+          const sha = await write(path, t, null, (copy ? 'Kópia ' : 'Premenuj ') + f.name + ' → ' + n + '.H');
+          if (!copy) { await remove(f); if (cur && cur.path === f.path) { if (ed.value === cur.saved) setText(t); setCur({ path, sha, saved: t }); } }
+          toast((copy ? 'Kópia: ' : 'Premenované: ') + n + '.H'); manager();
+        } catch (e) { toast(e.message); }
+      })();
+      return true;
+    }, copy ? 'Vytvoriť kópiu' : 'Premenovať');
+    $('#pv').remove();
+  }
+  function download(name, u8) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: 'application/octet-stream' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function zipAll() {
+    try {
+      if (!loaded) await list();
+      const parts = [];
+      for (const f of files) { const { text } = await read(f); parts.push({ name: f.path.slice(DIR.length + 1), data: textBytes(text).out }); }
+      download('programy_' + new Date().toISOString().slice(0, 10) + '.zip', zipMany(parts)); toast('Stiahnutých ' + parts.length + ' programov.');
+    } catch (e) { toast(e.message); }
+  }
+  async function importFiles(fl) {
+    if (!token()) { settings(); toast('Na nahrávanie do repozitára treba token.'); return; }
+    if (!loaded) await list();
+    let n = 0;
+    for (const file of fl) {
+      try {
+        const t = decode(await file.arrayBuffer()).replace(/\r\n/g, '\n');
+        const name = cleanName(file.name.replace(/\.txt$/i, '')); const path = DIR + '/' + name + '.H';
+        const ex = files.find(f => f.path.toLowerCase() === path.toLowerCase());
+        if (ex && !confirm(name + '.H už v knižnici existuje. Prepísať?')) continue;
+        await write(ex ? ex.path : path, t, ex ? ex.sha || (await gh(ex.path)).sha : null, 'Nahraj ' + name + '.H');
+        n++;
+      } catch (e) { toast(file.name + ': ' + e.message); }
+    }
+    if (n) { toast('Nahrané do knižnice: ' + n); if (dlg.open) manager(); else await list(); }
+  }
+  return { DIR, manager, save, saveAs, settings, upd, setCur, importFiles, list, isDirty: dirty };
+})();
+function zipMany(parts) {
+  const enc = new TextEncoder(), chunks = [], cds = []; let off = 0;
+  for (const p of parts) {
+    const nm = enc.encode(p.name), data = p.data, crc = crc32(data);
+    const lh = new Uint8Array(30 + nm.length), dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 10, true); dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true); dv.setUint16(26, nm.length, true); lh.set(nm, 30);
+    const cd = new Uint8Array(46 + nm.length), cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 10, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, nm.length, true); cv.setUint32(42, off, true); cd.set(nm, 46);
+    chunks.push(lh, data); cds.push(cd); off += lh.length + data.length;
+  }
+  const cdl = cds.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, parts.length, true); ev.setUint16(10, parts.length, true); ev.setUint32(12, cdl, true); ev.setUint32(16, off, true);
+  return new Blob([...chunks, ...cds, end]);
+}
+window.fmUpd = FM.upd;
+window.fmNew = () => FM.setCur(null);
+$('#bfiles').onclick = () => FM.manager();
+$('#bsave').onclick = () => FM.save();
+$('#bsaveas').onclick = () => FM.saveAs();
+$('#fimp').addEventListener('change', e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) FM.importFiles(l); });
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? FM.saveAs() : FM.save(); } });
+window.addEventListener('beforeunload', e => { if (FM.isDirty() && ed.value.trim() && store.get('tnc640.cur', null)) { e.preventDefault(); e.returnValue = ''; } });
+FM.upd();
+
 // ?pgm=programy/NAZOV.H – otvorí ukážkový program zo stránky (len z rovnakého webu)
 (function () {
   const p = new URLSearchParams(location.search).get('pgm');
   if (!p || /^[a-z]+:|^\/\//i.test(p)) return;
   fetch(p).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then(b => { setText(decode(b).replace(/\r\n/g, '\n')); stopPlay(); toast('Načítané: ' + p.split('/').pop()); })
+    .then(b => { const tx = decode(b).replace(/\r\n/g, '\n'); setText(tx); stopPlay(); FM.setCur(/^programy\//.test(p) ? { path: FM.DIR + p.slice(8), sha: null, saved: tx } : null); toast('Načítané: ' + p.split('/').pop()); history.replaceState(null, '', location.pathname); })
     .catch(() => toast('Program ' + p + ' sa nepodarilo načítať.'));
 })();
 }
